@@ -7,8 +7,10 @@ import json
 import os
 import re
 import stat
+import struct
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
@@ -16,6 +18,7 @@ ROOT = Path(__file__).resolve().parent
 TEMPLATE = "hello_bpb"
 LIMIT = 16 * 1024 * 1024
 MAX_FILES = 256
+ICON_LIMIT = 256 * 1024
 TEXT = {".gd", ".txt", ".cfg", ".json", ".csv", ".tscn", ".tres"}
 ALLOWED = TEXT | {".webp", ".png"}
 FIELDS = {
@@ -178,6 +181,55 @@ def resources(root, mod_id):
     yield from visit(base)
 
 
+def check_icon(blob):
+    """只检查约定的名称图标，不调用外部解码程序或修改图片。"""
+    require(blob.startswith(b"\x89PNG\r\n\x1a\n"), "icon.png 需要 PNG 图片")
+    offset = 8
+    compressed = bytearray()
+    while offset + 12 <= len(blob):
+        length, kind = struct.unpack_from(">I4s", blob, offset)
+        start = offset + 8
+        end = start + length
+        require(end + 4 <= len(blob), "icon.png 数据不完整")
+        checksum = struct.unpack_from(">I", blob, end)[0]
+        require(zlib.crc32(blob[offset + 4 : end]) == checksum, "icon.png 校验失败")
+        if offset == 8:
+            require(kind == b"IHDR" and length == 13, "icon.png 缺少有效 PNG 文件头")
+            width, height, depth, color, codec, filters, interlace = struct.unpack_from(
+                ">IIBBBBB", blob, start
+            )
+            require(
+                1 <= width <= 256 and 1 <= height <= 256, "icon.png 宽高均须在 1 至 256 像素之间"
+            )
+            depths = {0: (1, 2, 4, 8, 16), 2: (8, 16), 3: (1, 2, 4, 8), 4: (8, 16), 6: (8, 16)}
+            require(
+                depth in depths.get(color, ()) and not codec and not filters and interlace <= 1,
+                "icon.png 的 PNG 编码参数无效",
+            )
+        elif kind == b"IDAT":
+            compressed.extend(blob[start:end])
+        elif kind == b"IEND":
+            require(length == 0 and end + 4 == len(blob), "icon.png 结束块无效")
+            # 最高 16 位 RGBA，另给交错扫描行和填充留出余量。
+            decoder = zlib.decompressobj()
+            try:
+                raw = decoder.decompress(compressed, 8 * width * height + 14 * height)
+            except zlib.error as exc:
+                raise ValueError("icon.png 图像数据损坏") from exc
+            require(raw and decoder.eof and not decoder.unused_data, "icon.png 图像数据无效")
+            if not interlace:
+                channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[color]
+                stride = (width * depth * channels + 7) // 8 + 1
+                require(
+                    len(raw) == height * stride and max(raw[::stride]) <= 4, "icon.png 像素数据无效"
+                )
+            return
+        else:
+            require(kind != b"IHDR", "icon.png 重复 PNG 文件头")
+        offset = end + 4
+    raise ValueError("icon.png 缺少 PNG 结束块")
+
+
 def render(root, tag=None):
     meta = metadata(root)
     mod_id = meta["id"]
@@ -199,7 +251,12 @@ def render(root, tag=None):
     meta["files"] = []
     for name, path in resources(root, mod_id):
         require(len(members) + 1 < MAX_FILES and budget > 0, "包上限 256 个文件，16 MiB")
-        blob = read(path, budget)
+        if name == f"files/mods/{mod_id}/icon.png":
+            require(path.lstat().st_size <= ICON_LIMIT, "icon.png 不能超过 256 KiB")
+            blob = read(path, min(budget, ICON_LIMIT))
+            check_icon(blob)
+        else:
+            blob = read(path, budget)
         if path.suffix in TEXT:
             blob = blob.decode("utf-8").replace("\r\n", "\n").encode("utf-8")
         if name == "files/" + meta["entrypoint"][6:]:

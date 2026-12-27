@@ -5,14 +5,33 @@ import io
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 from zipfile import ZipFile
 
 import mod
+
+
+def png(width, height, size=0):
+    """在临时目录内生成 PNG 格式测试数据，不向示例添加图片文件。"""
+
+    def chunk(name, data):
+        return (
+            struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+        )
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    start = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+    pixels = zlib.compress(bytes((1 + 4 * width) * height))
+    tail = chunk(b"IDAT", pixels) + chunk(b"IEND", b"")
+    if size:
+        start += chunk(b"tEXt", b"Note\0".ljust(size - len(start) - len(tail) - 12, b"a"))
+    return start + tail
 
 
 class TemplateTests(unittest.TestCase):
@@ -60,6 +79,45 @@ class TemplateTests(unittest.TestCase):
                 self.assertEqual(len(blob), item["bytes"])
                 self.assertEqual(item["res_path"], "res://" + item["src"][6:])
                 self.assertEqual(item["kind"], "add")
+
+    def test_optional_icon_moves_with_id(self):
+        with ZipFile(io.BytesIO(mod.render(self.root)[1])) as archive:
+            self.assertFalse(any(path.endswith("/icon.png") for path in archive.namelist()))
+        data = png(1, 256, mod.ICON_LIMIT)
+        (self.source / "icon.png").write_bytes(data)
+        self.initialize()
+        path, _ = mod.pack(self.root)
+        with ZipFile(path) as archive:
+            spec = json.loads(archive.read("mod.json"))
+            self.assertNotIn("icon", spec)
+            entry = next(item for item in spec["files"] if item["src"].endswith("/icon.png"))
+            self.assertEqual(entry["src"], "files/mods/garden_pack/icon.png")
+            self.assertEqual(entry["res_path"], "res://mods/garden_pack/icon.png")
+            self.assertEqual(entry["bytes"], 256 * 1024)
+            self.assertEqual(entry["sha256"], hashlib.sha256(data).hexdigest())
+            self.assertEqual(archive.read(entry["src"]), data)
+
+    def test_icon_boundaries(self):
+        icon = self.initialize().with_name("icon.png")
+        icon.write_bytes(png(256, 1))
+        mod.render(self.root)
+        for data in (
+            b"not PNG",
+            png(0, 1),
+            png(257, 1),
+            png(12, 257),
+            png(1, 1)[:-1],
+            png(1, 1, mod.ICON_LIMIT + 1),
+        ):
+            icon.write_bytes(data)
+            with self.subTest(size=len(data)), self.assertRaisesRegex(ValueError, "icon.png"):
+                mod.render(self.root)
+
+    def test_nested_image_is_not_a_name_icon(self):
+        subdir = self.source / "images"
+        subdir.mkdir()
+        (subdir / "icon.png").write_bytes(png(512, 1))
+        mod.render(self.root)
 
     def test_once(self):
         entry = self.initialize()
