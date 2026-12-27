@@ -24,3 +24,15 @@ func _ready():
 
     # 信号直接连到临时图层，提前换场景时由引擎断开。
     get_tree().create_timer(3.0).connect("timeout", overlay, "queue_free")
+
+
+func bpb_can_unload():
+    # 全部节点只存在于此入口下面，无需修改游戏全局状态。
+    return true
+
+
+func bpb_unload():
+    # 管理器负责释放入口，提前卸载时立即移除可见提示。
+    for layer in get_children():
+        layer.queue_free()
+    return true
