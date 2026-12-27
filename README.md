@@ -10,7 +10,7 @@ stale: false
 
 [创建我的 Mod 仓库](https://github.com/denmouv/bpb_mod_template/generate) · [下载管理器](https://bpb.iotun.com/mods) · [投稿](https://bpb.iotun.com/mods/submit) · [给编程助手的说明](AGENTS.md)
 
-用一份独立的 GDScript，在《背包乱斗》主界面右上角显示三秒问候语。整个示例只用 Godot 3.6 的标准节点，无需原版素材。适配游戏 **1.1.10**，打包工具仅需 **Python 3.10+**，可以离线使用。
+用一份独立的 GDScript，在《背包乱斗》主界面右上角显示三秒问候语。示例使用 Godot 3.6 标准节点，运行时读取玩家本机的原版选项字体。发布包不含游戏素材。适配游戏 **1.1.10**，打包工具仅需 **Python 3.10+**，可以离线使用。
 
 ## 从一个可安装的例子开始
 
@@ -30,9 +30,9 @@ python mod.py pack
 
 ## 改成自己的功能
 
-以刚才的 ID 为例，打开 **files/mods/my_first_mod/main.gd**，修改 `label.text` 的问候语。示例沿用引擎默认字体，首次试验建议使用英文。重新打包和安装，即可验证改动。
+以刚才的 ID 为例，打开 **files/mods/my_first_mod/main.gd**，修改 `label.text` 的问候语。示例使用游戏选项页的描边字体，首次试验建议使用英文。重新打包和安装，即可验证改动。
 
-管理器会把入口脚本挂到主场景下名为 `Mod_my_first_mod` 的独立 Node。`_ready()` 在节点进入场景时执行。示例创建 CanvasLayer 和提示框，三秒后释放，鼠标点击会穿过提示框。添加功能时避免每帧扫描场景，优先使用信号，并在退出时清理自己创建的资源。
+管理器会把入口脚本挂到主场景下名为 `Mod_my_first_mod` 的独立 Node。`_ready()` 在节点进入场景时执行。示例创建 CanvasLayer 和文字提示，三秒后释放，鼠标点击会穿过文字。添加功能时避免每帧扫描场景，优先使用信号，并在退出时清理自己创建的资源。
 
 | 要修改的内容 | 保存位置与约束 |
 | --- | --- |
