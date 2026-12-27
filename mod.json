@@ -1,0 +1,12 @@
+{
+  "schema": "bpb.modpack.v1",
+  "id": "hello_bpb",
+  "label": "背包问候",
+  "author": "template",
+  "description": "加载主场景时短暂显示一条欢迎语。",
+  "version": "1.0.0",
+  "base_game_version": "1.1.10",
+  "entrypoint": "res://mods/hello_bpb/main.gd",
+  "install_order": 100,
+  "conflict_policy": "merge"
+}
