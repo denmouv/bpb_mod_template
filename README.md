@@ -43,7 +43,7 @@ python mod.py pack
 | 要修改的内容 | 保存位置与约束 |
 | --- | --- |
 | 身份 | `id` 以小写字母开头，最多 48 位，仅用小写字母、数字、下划线和短横线。发布后保持稳定。 |
-| 介绍 | `label` 是显示名，`author` 写公开署名，`description` 说明实际功能。分别最多 80、80、200 个字符。 |
+| 介绍 | `label` 是显示名，`author` 写公开署名，`description` 说明实际功能。分别最多 64、48、200 个字符。 |
 | 版本 | `version` 为三段数字，例如 `1.0.1`。每次公开更新都要递增版本。 |
 | 接入 | 保留 `schema`、`base_game_version`、`conflict_policy` 和初始化生成的 `entrypoint`。`install_order` 范围 0 到 9999，默认 100。 |
 | 脚本与资源 | 仅在 `files/mods/<id>/` 下添加有权分发的内容。入口继承 Node，Godot 资源引用使用 `res://mods/<id>/` 前缀。 |
