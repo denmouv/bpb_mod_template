@@ -33,4 +33,4 @@ stale: false
 - 同步维护名称、简介、版本、文档和许可。清单的资源表由打包器自动生成。保留构建器的文件范围和大小检查。
 - 执行 `python test_template.py`、`python mod.py check` 和 `python mod.py pack`。随后用 `python mod.py check` 加产物路径比对 ZIP。为新增功能补充测试。明确区分静态检查、模拟测试和实际游戏观察。
 - 交付时写明变更、版本、产物路径、SHA-256、验证结果和已知限制。只有在作者明确授权后才安装到游戏、推送代码、创建版本标签、发布或代为投稿。
-- 投稿使用[工坊投稿页](https://bpb.iotun.com/mods/submit)，填写 GitHub Release 页面地址。核对附件是带版本号的管理器 ZIP。不要上传自动生成的仓库源码归档。
+- 投稿使用[工坊投稿页](https://bpb.iotun.com/mods/submit)，只填写公开 GitHub 仓库根地址。核对附件是带版本号的管理器 ZIP。不要上传自动生成的仓库源码归档。

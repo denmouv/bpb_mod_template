@@ -44,6 +44,6 @@ jobs:
           ARCHIVE: ${{ steps.build.outputs.archive }}
         shell: bash
         run: |
-          sha256sum "$ARCHIVE" > "$RUNNER_TEMP/checksum"
-          gh release create "$GITHUB_REF_NAME" "$ARCHIVE" --verify-tag \
+          sha256sum "$ARCHIVE" dist/bpb-mod.json > "$RUNNER_TEMP/checksum"
+          gh release create "$GITHUB_REF_NAME" "$ARCHIVE" dist/bpb-mod.json --verify-tag \
             --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/checksum" --generate-notes

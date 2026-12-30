@@ -57,10 +57,23 @@ class TemplateTests(unittest.TestCase):
         self.manifest.write_bytes(mod.encode(self.meta))
         (self.source / "main.gd").write_bytes(b"extends Node\r\n")
         (self.root / "LICENSE").write_bytes(b"Test fixture\n")
+        shutil.copyfile(mod.ROOT / "workshop.json", self.root / "workshop.json")
         shutil.copyfile(mod.ROOT / "mod.py", self.root / "mod.py")
 
     def initialize(self):
         return mod.initialize(self.root, "garden_pack", "garden", "随身花园")
+
+    def test_workshop(self):
+        self.initialize()
+        path, data = mod.pack(self.root, "v1.0.0")
+        doc = json.loads((path.parent / "bpb-mod.json").read_bytes())
+        self.assertEqual(doc["sha256"], hashlib.sha256(data).hexdigest())
+        self.assertEqual((doc["id"], doc["name"], doc["author"]), ("garden_pack", "随身花园", "garden"))
+        for bad in (["process"], ["upload"], ["files", "files"]):
+            (self.root / "workshop.json").write_bytes(mod.encode(dict(
+                license="MIT", permissions=bad, hot_reload=False)))
+            with self.assertRaises(ValueError):
+                mod.pack(self.root)
 
     def test_local_project(self):
         filename, data = mod.render(mod.ROOT)

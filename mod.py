@@ -87,8 +87,8 @@ def validate(meta):
     require(type(order) is int and 0 <= order <= 9999, "install_order 应是 0 到 9999 的整数")
     for field, size in [
         ("id", 48),
-        ("label", 80),
-        ("author", 80),
+        ("label", 64),
+        ("author", 48),
         ("description", 200),
         ("entrypoint", 160),
         ("version", 17),
@@ -107,7 +107,7 @@ def validate(meta):
         "ID 须以小写字母开头，仅用小写字母、数字、_ 或 -",
     )
     safe_name(mod_id)
-    require(re.fullmatch(r"[0-9]{1,5}(\.[0-9]{1,5}){2}", meta["version"]), "需要三段版本号")
+    require(re.fullmatch(r"(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}", meta["version"]), "需要三段版本号")
     require(
         meta["entrypoint"] == f"res://mods/{mod_id}/main.gd", "入口必须指向自己目录下的 main.gd"
     )
@@ -287,8 +287,34 @@ def render(root, tag=None):
     return f"{mod_id}-{version}.zip", data
 
 
+def workshop_manifest(root, data):
+    options = json.loads(read(root / "workshop.json", 4096).decode("utf8"), object_pairs_hook=distinct)
+    require(type(options) is dict and set(options) == {"license", "permissions", "hot_reload"},
+            "请核对 workshop.json 中的许可、权限和热加载声明")
+    license_id = options["license"]
+    require(type(license_id) is str and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+-]{0,63}", license_id),
+            "需要与项目授权一致的许可标识")
+    perms = options["permissions"]
+    require(isinstance(perms, list) and all(isinstance(p, str) and p in
+            {"network", "upload", "files", "save"} for p in perms) and len(set(perms)) == len(perms),
+            "权限声明不合法或重复")
+    require("upload" not in perms or "network" in perms, "上传也需声明联网")
+    require(type(options["hot_reload"]) is bool, "热加载声明应为布尔值")
+    with ZipFile(io.BytesIO(data)) as archive:
+        meta = json.loads(archive.read("mod.json"))
+        if options["hot_reload"]:
+            main = archive.read("files/" + meta["entrypoint"][6:]).decode("utf8")
+            for name in ("bpb_can_unload", "bpb_unload"):
+                require(re.search(r"(?m)^func\\s+" + name + r"\\s*\\(\\s*\\)\\s*:", main), "缺少热卸载方法")
+    return encode(dict(schema="bpb.mod.v1", id=meta["id"], name=meta["label"],
+                       version=meta["version"], author=meta["author"], description=meta["description"],
+                       base_game_version=meta["base_game_version"], sha256=hashlib.sha256(data).hexdigest(),
+                       **options))
+
+
 def pack(root, tag=None):
     filename, data = render(root, tag)
+    catalog = workshop_manifest(root, data)
     output = root / "dist"
     output.mkdir(exist_ok=True)
     safe_type(output, directory=True)
@@ -298,6 +324,13 @@ def pack(root, tag=None):
         temp.write(data)
     try:
         path.replace(dest)
+    finally:
+        path.unlink(missing_ok=True)
+    with tempfile.NamedTemporaryFile(dir=output, delete=False) as temp:
+        path = Path(temp.name)
+        temp.write(catalog)
+    try:
+        path.replace(output / "bpb-mod.json")
     finally:
         path.unlink(missing_ok=True)
     return dest, data
@@ -325,6 +358,7 @@ def main():
             print(path.relative_to(ROOT).as_posix())
         else:
             name, data = render(ROOT)
+            workshop_manifest(ROOT, data)
             if args.archive:
                 require(read(args.archive) == data, "ZIP 与当前源码打包结果不一致")
             print("检查通过", name)

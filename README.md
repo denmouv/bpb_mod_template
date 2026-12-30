@@ -57,6 +57,12 @@ python mod.py pack
 
 仅在 Mod 已启用且加载成功时，游戏内管理器才会在名称旁显示 28 像素的小图。没有图标时保留纯文字。打包器把图片作为普通资源登记在 files 数组，自动生成路径和摘要，无需在 mod.json 中添加字段。运行 `python mod.py check` 可以在打包前检查图片。
 
+## 工坊自动收录
+
+在 `mod.json` 维护 ID、名称、作者、简介和版本。在 `workshop.json` 填写代码许可及权限。默认 MIT 仅适用于你确认按 MIT 授权的内容。联网用 `network`，上传数据还需 `upload`，本机文件读写用 `files`，游戏存档读写用 `save`。如需重启才能卸载，保留 `hot_reload` 为 false。
+
+打包会自动生成 `dist/bpb-mod.json`，包含插件信息和 ZIP 摘要。发布标签后 GitHub Actions 将它和插件 ZIP 一起上传。向工坊提交一次仓库地址即可。每 6 小时检查最新稳定版，通过来源、关键词、摘要与人工审核后展示。已发布标签和附件请勿覆盖，新版本另发新标签。
+
 ## 验证与发布
 
 ```powershell
@@ -78,6 +84,6 @@ git push origin v1.0.0
 - GitHub Actions 会在普通推送和拉取请求时测试、打包。只有推送版本标签后才会尝试发布。请启用 Actions，允许发布任务写入仓库内容。
 - 标签必须与清单版本严格一致。原始模板 ID、未填写作者、测试失败或版本不符都会阻止发布。若版本已经发布，请递增版本再发新标签。
 - 在发布页下载名为 **my_first_mod-1.0.0.zip** 的附件，核对摘要并试装。GitHub 自动生成的 **Source code** 归档包含仓库源码，无法直接安装。
-- 将 **GitHub Release 页面链接** 提交到[背包乱斗工坊](https://bpb.iotun.com/mods/submit)。发布与投稿是两个独立步骤。编程助手可先读[工坊接入说明](https://bpb.iotun.com/llms.txt)。
+- 将 **GitHub 仓库地址**（如 https://github.com/owner/repo ）提交到[背包乱斗工坊](https://bpb.iotun.com/mods/submit)。发布与投稿是两个独立步骤。编程助手可先读[工坊接入说明](https://bpb.iotun.com/llms.txt)。
 
 参考 [GitHub 模板仓库操作](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template) 和 [GitHub CLI 发布命令](https://cli.github.com/manual/gh_release_create)。
